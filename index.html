@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>K.P. Kirana Store - ऑनलाइन ऑर्डर</title>
+  <title>K.P. Kirana Store - 15-20 मिनट में डिलीवरी</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
-    body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; background-color: #f8fafc; }
+    body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; background-color: #f4f6f9; }
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
   </style>
@@ -16,158 +16,260 @@
   <!-- टोस्ट नोटिफिकेशन -->
   <div id="toastContainer" class="fixed top-4 right-4 left-4 sm:left-auto sm:w-80 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
-  <!-- हेडर (ग्राहकों को सिर्फ दुकान का नाम दिखेगा; एडमिन बटन सिर्फ ?admin=1 लिंक पर खुलेगा) -->
-  <header class="bg-emerald-700 text-white shadow-lg sticky top-0 z-40">
-    <div class="max-w-4xl mx-auto px-4 py-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-      <div class="flex items-center gap-3">
-        <div class="bg-white/20 p-2 rounded-xl text-2xl">🏪</div>
-        <div>
-          <h1 id="headerStoreName" class="text-xl font-bold tracking-tight">K.P. Kirana Store</h1>
-          <p class="text-xs text-emerald-100 flex items-center gap-1.5">
-            <span class="inline-block w-2 h-2 rounded-full bg-lime-300 animate-pulse"></span>
-            सीधा WhatsApp पर होम डिलीवरी ऑर्डर करें
-          </p>
+  <!-- Blinkit-स्टाइल स्टिकी हेडर -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-40 shadow-sm">
+    <div class="max-w-4xl mx-auto px-4 pt-3 pb-2.5">
+      <div class="flex items-center justify-between gap-2 mb-2.5">
+        <div class="flex items-center gap-2.5">
+          <div class="w-10 h-10 rounded-xl bg-amber-400 flex items-center justify-center text-xl font-black text-slate-900 shadow-sm">⚡</div>
+          <div>
+            <div class="flex items-center gap-1.5">
+              <span class="text-[11px] font-extrabold uppercase tracking-wider bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-md">15-20 मिनट में डिलीवरी</span>
+            </div>
+            <h1 id="headerStoreName" class="text-lg font-extrabold text-slate-900 leading-tight mt-0.5">K.P. Kirana Store</h1>
+          </div>
+        </div>
+
+        <!-- गुप्त एडमिन स्विचर (सिर्फ ?admin=1 लिंक पर दिखेगा) -->
+        <div id="adminRoleSwitcher" class="hidden bg-slate-100 p-1 rounded-xl flex gap-1 text-xs font-bold border border-slate-200">
+          <button onclick="switchTab('customer')" id="tabCustomer" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white shadow-sm">🛒 स्टोर</button>
+          <button onclick="switchTab('owner')" id="tabOwner" class="px-2.5 py-1.5 rounded-lg text-slate-700 hover:bg-slate-200">👨‍💼 एडमिन</button>
         </div>
       </div>
 
-      <!-- गुप्त एडमिन स्विचर (सिर्फ ?admin=1 खोलने पर ही दिखाई देगा) -->
-      <div id="adminRoleSwitcher" class="hidden bg-emerald-800/80 p-1 rounded-xl flex gap-1 text-xs font-semibold">
-        <button onclick="switchTab('customer')" id="tabCustomer" class="px-3 py-1.5 rounded-lg bg-white text-emerald-800 shadow">🛒 ग्राहक व्यू</button>
-        <button onclick="switchTab('owner')" id="tabOwner" class="px-3 py-1.5 rounded-lg text-emerald-100 hover:bg-emerald-700">👨‍💼 दुकान मालिक</button>
+      <!-- Blinkit सर्च बार -->
+      <div class="relative">
+        <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm">🔍</span>
+        <input type="text" id="searchInput" oninput="renderProducts()" placeholder='"आटा", "सरसों तेल", "चीनी", "चाय पत्ती" खोजें...' 
+          class="w-full pl-9 pr-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm font-medium" />
       </div>
     </div>
+
+    <!-- स्क्रॉल होने वाली कैटेगरी टैब्स -->
+    <div id="categoryBar" class="max-w-4xl mx-auto px-4 pb-2.5 flex gap-2 overflow-x-auto no-scrollbar"></div>
   </header>
 
-  <!-- मुख्य ग्राहक सेक्शन -->
-  <main id="customerView" class="max-w-4xl mx-auto px-4 pt-5">
-    
-    <!-- सर्च बार -->
-    <div class="mb-4">
-      <div class="relative">
-        <input type="text" id="searchInput" oninput="renderProducts()" placeholder="🔍 सामान खोजें (जैसे: आटा, तेल, दाल, चीनी)..." 
-          class="w-full pl-4 pr-10 py-3 rounded-2xl border border-slate-200 bg-white shadow-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm" />
+  <!-- मुख्य ग्राहक स्टोर व्यू -->
+  <main id="customerView" class="max-w-4xl mx-auto px-3.5 pt-3.5">
+
+    <!-- ऑफर बैनर -->
+    <div class="bg-gradient-to-r from-emerald-700 via-emerald-600 to-teal-600 rounded-2xl p-3.5 mb-4 text-white shadow-sm flex items-center justify-between">
+      <div>
+        <span class="text-[10px] font-extrabold uppercase tracking-wider bg-amber-400 text-slate-900 px-2 py-0.5 rounded">सुपर सेवर ऑफर</span>
+        <h2 class="text-base font-extrabold mt-1">₹299 से ऊपर के ऑर्डर पर FREE डिलीवरी!</h2>
+        <p class="text-xs text-emerald-100 mt-0.5">ताज़ा किराना सामान सीधा घर मंगाएं • कैश ऑन डिलीवरी उपलब्ध</p>
       </div>
+      <div class="text-4xl shrink-0">🛍️</div>
     </div>
 
-    <!-- सामान लिस्ट हेडर -->
-    <div class="flex items-center justify-between mb-3">
-      <h2 class="text-base font-bold text-slate-800 flex items-center gap-1.5">🛍️ किराना सामान चुनें</h2>
-      <span class="text-xs font-medium bg-emerald-100 text-emerald-800 px-2.5 py-1 rounded-full">ताज़ा और शुद्ध सामान</span>
+    <!-- सेक्शन हेडर -->
+    <div class="flex items-center justify-between mb-2.5 px-0.5">
+      <h3 id="currentCatTitle" class="text-sm font-extrabold text-slate-900">सभी किराना सामान</h3>
+      <span id="itemCountBadge" class="text-xs font-semibold text-slate-500"></span>
     </div>
 
-    <!-- प्रोडक्ट ग्रिड -->
-    <div id="productGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-6"></div>
+    <!-- Blinkit 2-कॉलम मोबाइल प्रोडक्ट ग्रिड -->
+    <div id="productGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5 mb-6"></div>
 
-    <!-- ग्राहक का पता और ऑर्डर फॉर्म -->
-    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 mb-6">
-      <h3 class="text-base font-bold text-slate-800 mb-3 flex items-center gap-1.5">📍 डिलीवरी की जानकारी</h3>
-      <div class="space-y-3">
-        <div>
-          <label class="block text-xs font-semibold text-slate-600 mb-1">आपका नाम *</label>
-          <input type="text" id="custName" placeholder="अपना पूरा नाम लिखें" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
-        </div>
-        <div>
-          <label class="block text-xs font-semibold text-slate-600 mb-1">मोबाइल नंबर *</label>
-          <input type="tel" id="custPhone" maxlength="10" placeholder="10 अंकों का मोबाइल नंबर" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
-        </div>
-        <div>
-          <label class="block text-xs font-semibold text-slate-600 mb-1">पूरा पता / गली / मोहल्ला *</label>
-          <textarea id="custAddress" rows="2" placeholder="मकान नंबर, गली, पास की पहचान लिखें..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
-        </div>
-      </div>
-    </div>
   </main>
 
-  <!-- गुप्त दुकान मालिक पैनल (सिर्फ ?admin=1 लिंक पर उपलब्ध) -->
-  <section id="ownerView" class="hidden max-w-4xl mx-auto px-4 pt-5">
-    <div class="bg-amber-50 border border-amber-200 rounded-2xl p-4 mb-5 text-xs text-amber-900">
-      <strong>🔒 एडमिन मोड सक्रिय:</strong> यह पैनल सिर्फ आपके गुप्त लिंक (<code>?admin=1</code>) पर खुलता है। सामान्य ग्राहकों को यह कभी नहीं दिखेगा।
+  <!-- गुप्त दुकान मालिक एडमिन पैनल (?admin=1 + PIN 6482) -->
+  <section id="ownerView" class="hidden max-w-4xl mx-auto px-4 pt-4">
+    <div class="bg-amber-50 border border-amber-300 rounded-2xl p-3.5 mb-4 text-xs text-amber-950">
+      <strong>🔒 एडमिन मोड अनलॉक:</strong> यह पैनल केवल आपके गुप्त लिंक (<code>?admin=1</code>) और PIN से खुलता है। सामान्य ग्राहकों को नाम या रेट बदलने का कोई बटन दिखाई नहीं देता।
     </div>
 
-    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 mb-5">
-      <h3 class="text-base font-bold text-slate-800 mb-3">⚙️ दुकान सेटिंग्स</h3>
+    <!-- दुकान सेटिंग्स -->
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 mb-4">
+      <h3 class="text-sm font-extrabold text-slate-900 mb-3">⚙️ दुकान का नाम और WhatsApp नंबर</h3>
       <div class="space-y-3">
         <div>
-          <label class="block text-xs font-semibold text-slate-600 mb-1">दुकान का नाम</label>
-          <input type="text" id="adminStoreName" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm" />
+          <label class="block text-xs font-bold text-slate-600 mb-1">दुकान का नाम</label>
+          <input type="text" id="adminStoreName" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-semibold" />
         </div>
         <div>
-          <label class="block text-xs font-semibold text-slate-600 mb-1">WhatsApp ऑर्डर नंबर (10 अंक)</label>
-          <input type="tel" id="adminWhatsapp" maxlength="10" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm" />
+          <label class="block text-xs font-bold text-slate-600 mb-1">WhatsApp ऑर्डर नंबर (10 अंक)</label>
+          <input type="tel" id="adminWhatsapp" maxlength="10" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-semibold" />
         </div>
-        <button onclick="saveStoreSettings()" class="bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-semibold px-4 py-2.5 rounded-xl w-full">
+        <button onclick="saveStoreSettings()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold px-4 py-2.5 rounded-xl w-full">
           सेटिंग्स सेव करें
         </button>
       </div>
     </div>
 
-    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 mb-5">
-      <h3 class="text-base font-bold text-slate-800 mb-3">➕ नया सामान जोड़ें</h3>
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 mb-3">
-        <input type="text" id="newItemName" placeholder="सामान का नाम (जैसे: चीनी 1 kg)" class="px-3 py-2 rounded-xl border border-slate-200 text-sm" />
-        <input type="number" id="newItemPrice" placeholder="रेट ₹ (जैसे: 44)" class="px-3 py-2 rounded-xl border border-slate-200 text-sm" />
-        <input type="text" id="newItemIcon" placeholder="इमोजी (जैसे: 🍚)" value="📦" class="px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+    <!-- नया सामान जोड़ें -->
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 mb-4">
+      <h3 class="text-sm font-extrabold text-slate-900 mb-3">➕ नया सामान जोड़ें</h3>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-3">
+        <input type="text" id="newItemName" placeholder="सामान का नाम (जैसे: आशीर्वाद आटा)" class="px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+        <input type="text" id="newItemWeight" placeholder="मात्रा/वजन (जैसे: 5 kg या 1 L)" class="px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+        <input type="number" id="newItemMrp" placeholder="MRP रेट ₹ (जैसे: 280)" class="px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+        <input type="number" id="newItemPrice" placeholder="बेचने का रेट ₹ (जैसे: 245)" class="px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+        <select id="newItemCategory" class="px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white">
+          <option value="आटा, चावल व दाल">आटा, चावल व दाल</option>
+          <option value="तेल, घी व मसाले">तेल, घी व मसाले</option>
+          <option value="चीनी, चाय व नमक">चीनी, चाय व नमक</option>
+          <option value="साबुन व सफाई">साबुन व सफाई</option>
+        </select>
+        <input type="text" id="newItemIcon" placeholder="इमोजी (जैसे: 🌾)" value="📦" class="px-3 py-2 rounded-xl border border-slate-200 text-sm" />
       </div>
-      <button onclick="addNewProduct()" class="bg-slate-800 hover:bg-slate-900 text-white text-sm font-semibold px-4 py-2.5 rounded-xl w-full">
-        लिस्ट में जोड़ें
+      <button onclick="addNewProduct()" class="bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold px-4 py-2.5 rounded-xl w-full">
+        स्टोर में नया सामान जोड़ें
       </button>
     </div>
 
+    <!-- सामान और रेट मैनेजर -->
     <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4">
-      <h3 class="text-base font-bold text-slate-800 mb-3">📋 वर्तमान सामान और रेट</h3>
+      <h3 class="text-sm font-extrabold text-slate-900 mb-3">📋 सामान के रेट बदलें या हटाएं</h3>
       <div id="adminProductList" class="divide-y divide-slate-100"></div>
     </div>
   </section>
 
-  <!-- नीचे फिक्स्ड कार्ट और WhatsApp ऑर्डर बार -->
-  <div id="cartBar" class="fixed bottom-0 left-0 right-0 bg-white border-t border-slate-200 shadow-2xl px-4 py-3 z-40">
-    <div class="max-w-4xl mx-auto flex items-center justify-between gap-3">
-      <div>
-        <p class="text-xs text-slate-500"><span id="cartCount" class="font-bold text-emerald-700">0</span> आइटम चुने गए</p>
-        <p class="text-lg font-extrabold text-slate-900">कुल: ₹<span id="cartTotal">0</span></p>
-      </div>
-      <button onclick="sendWhatsAppOrder()" class="bg-emerald-600 hover:bg-emerald-700 active:scale-95 transition text-white font-bold text-sm px-5 py-3 rounded-2xl shadow-md flex items-center gap-2">
-        <span>📲 WhatsApp पर ऑर्डर भेजें</span>
+  <!-- Blinkit-स्टाइल नीचे फ्लोटिंग ग्रीन कार्ट बार -->
+  <div id="floatingCartBar" class="hidden fixed bottom-3 left-3 right-3 z-40">
+    <div class="max-w-4xl mx-auto">
+      <button onclick="openCheckoutModal()" class="w-full bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] transition text-white rounded-2xl px-4 py-3 shadow-xl flex items-center justify-between">
+        <div class="flex items-center gap-3 text-left">
+          <div class="bg-emerald-800/70 px-2.5 py-1.5 rounded-xl text-xs font-extrabold">
+            <span id="barItemCount">0</span> आइटम
+          </div>
+          <div>
+            <div class="text-sm font-extrabold leading-tight">₹<span id="barTotalAmount">0</span> <span id="barSavingsBadge" class="text-[11px] font-semibold text-amber-200 ml-1"></span></div>
+            <div class="text-[11px] text-emerald-100">डिलीवरी पता भरें और ऑर्डर करें</div>
+          </div>
+        </div>
+        <div class="font-extrabold text-sm flex items-center gap-1">
+          View Cart <span>▶</span>
+        </div>
       </button>
     </div>
   </div>
 
+  <!-- Blinkit-स्टाइल चेकआउट और बिल स्लाइड-अप मोडल -->
+  <div id="checkoutModal" class="hidden fixed inset-0 bg-black/60 z-50 flex items-end sm:items-center justify-center">
+    <div class="bg-slate-50 w-full max-w-lg rounded-t-3xl sm:rounded-3xl max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
+      
+      <!-- मोडल हेडर -->
+      <div class="bg-white px-4 py-3.5 border-b border-slate-200 flex items-center justify-between shrink-0">
+        <div>
+          <h3 class="text-base font-extrabold text-slate-900">आपका कार्ट और बिल</h3>
+          <p class="text-[11px] text-emerald-700 font-bold">⚡ 15-20 मिनट में आपके दरवाज़े पर डिलीवरी</p>
+        </div>
+        <button onclick="closeCheckoutModal()" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center font-bold text-slate-700">✕</button>
+      </div>
+
+      <!-- मोडल स्क्रॉल बॉडी -->
+      <div class="p-4 overflow-y-auto space-y-4">
+        
+        <!-- फ्री डिलीवरी प्रोग्रेस बार -->
+        <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-3">
+          <p id="freeDeliveryText" class="text-xs font-bold text-emerald-900 mb-1.5"></p>
+          <div class="w-full h-2 bg-emerald-200 rounded-full overflow-hidden">
+            <div id="freeDeliveryProgress" class="h-full bg-emerald-600 transition-all duration-300" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <!-- चुने गए सामान की लिस्ट -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-3">
+          <h4 class="text-xs font-extrabold text-slate-500 uppercase tracking-wider mb-2">चुने गए आइटम</h4>
+          <div id="modalCartItems" class="divide-y divide-slate-100"></div>
+        </div>
+
+        <!-- बिल विवरण -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-3.5 space-y-2 text-xs">
+          <h4 class="text-xs font-extrabold text-slate-500 uppercase tracking-wider mb-1">बिल विवरण</h4>
+          <div class="flex justify-between text-slate-600">
+            <span>सामान का कुल मूल्य (MRP)</span>
+            <span id="billMrpTotal" class="line-through text-slate-400">₹0</span>
+          </div>
+          <div class="flex justify-between text-emerald-700 font-bold">
+            <span>आपकी कुल बचत</span>
+            <span id="billDiscountTotal">- ₹0</span>
+          </div>
+          <div class="flex justify-between text-slate-600">
+            <span>डिलीवरी चार्ज</span>
+            <span id="billDeliveryFee" class="font-bold">₹0</span>
+          </div>
+          <div class="border-t border-slate-200 pt-2 flex justify-between text-sm font-extrabold text-slate-900">
+            <span>कुल देय राशि (Grand Total)</span>
+            <span id="billGrandTotal">₹0</span>
+          </div>
+        </div>
+
+        <!-- डिलीवरी पता फॉर्म -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-3.5 space-y-2.5">
+          <h4 class="text-xs font-extrabold text-slate-500 uppercase tracking-wider">📍 डिलीवरी का पता</h4>
+          <input type="text" id="custName" placeholder="आपका पूरा नाम *" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          <input type="tel" id="custPhone" maxlength="10" placeholder="10 अंकों का मोबाइल नंबर *" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          <textarea id="custAddress" rows="2" placeholder="मकान नंबर, गली, मोहल्ला, पास की पहचान *" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
+        </div>
+
+      </div>
+
+      <!-- मोडल फुटर ऑर्डर बटन -->
+      <div class="bg-white p-3.5 border-t border-slate-200 shrink-0">
+        <button onclick="sendWhatsAppOrder()" class="w-full bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] transition text-white font-extrabold text-sm py-3.5 rounded-2xl shadow-lg flex items-center justify-center gap-2">
+          <span>📲 सीधा WhatsApp पर ऑर्डर भेजें</span>
+        </button>
+      </div>
+
+    </div>
+  </div>
+
   <script>
-    // स्थायी डिफ़ॉल्ट कॉन्फ़िगरेशन (K.P. Kirana Store)
     const DEFAULT_CONFIG = {
       storeName: "K.P. Kirana Store",
       whatsappNumber: "7505656482"
     };
 
+    const ADMIN_PIN = "6482";
+    const FREE_DELIVERY_MIN = 299;
+    const DELIVERY_CHARGE = 20;
+
     const DEFAULT_PRODUCTS = [
-      { id: 1, name: "आशीर्वाद शुद्ध आटा (5 kg)", price: 245, icon: "🌾" },
-      { id: 2, name: "फॉर्च्यून सरसों तेल (1 L)", price: 145, icon: "🌻" },
-      { id: 3, name: "इंडिया गेट बासमती चावल (1 kg)", price: 95, icon: "🍚" },
-      { id: 4, name: "अरहर / तूर दाल (1 kg)", price: 155, icon: "🥣" },
-      { id: 5, name: "सफेद चीनी (1 kg)", price: 44, icon: "🍬" },
-      { id: 6, name: "टाटा नमक (1 kg)", price: 28, icon: "🧂" },
-      { id: 7, name: "ताज़ा चाय पत्ती (250 g)", price: 110, icon: "🍵" },
-      { id: 8, name: "अमूल शुद्ध घी (500 ml)", price: 310, icon: "🧈" },
-      { id: 9, name: "मूंग दाल धुली (1 kg)", price: 130, icon: "🥗" },
-      { id: 10, name: "चना दाल (1 kg)", price: 88, icon: "🥘" },
-      { id: 11, name: "हल्दी पाउडर (200 g)", price: 55, icon: "🌶️" },
-      { id: 12, name: "धनिया पाउडर (200 g)", price: 48, icon: "🌿" },
-      { id: 13, name: "लक्स नहाने का साबुन (पैक ऑफ 3)", price: 105, icon: "🧼" },
-      { id: 14, name: "सर्फ एक्सेल डिटर्जेंट (1 kg)", price: 135, icon: "🧺" }
+      { id: 1, name: "आशीर्वाद शुद्ध चक्की आटा", weight: "5 kg", mrp: 280, price: 245, category: "आटा, चावल व दाल", icon: "🌾" },
+      { id: 2, name: "फॉर्च्यून कच्ची घानी सरसों तेल", weight: "1 L", mrp: 170, price: 145, category: "तेल, घी व मसाले", icon: "🌻" },
+      { id: 3, name: "इंडिया गेट बासमती चावल", weight: "1 kg", mrp: 115, price: 95, category: "आटा, चावल व दाल", icon: "🍚" },
+      { id: 4, name: "अरहर / तूर दाल (प्रीमियम)", weight: "1 kg", mrp: 180, price: 155, category: "आटा, चावल व दाल", icon: "🥣" },
+      { id: 5, name: "दानेदार सफेद चीनी", weight: "1 kg", mrp: 52, price: 44, category: "चीनी, चाय व नमक", icon: "🍬" },
+      { id: 6, name: "टाटा आयोडीन नमक", weight: "1 kg", mrp: 30, price: 28, category: "चीनी, चाय व नमक", icon: "🧂" },
+      { id: 7, name: "ताज़ा कड़क चाय पत्ती", weight: "250 g", mrp: 130, price: 110, category: "चीनी, चाय व नमक", icon: "🍵" },
+      { id: 8, name: "अमूल शुद्ध देसी घी", weight: "500 ml", mrp: 340, price: 310, category: "तेल, घी व मसाले", icon: "🧈" },
+      { id: 9, name: "मूंग दाल धुली", weight: "1 kg", mrp: 150, price: 130, category: "आटा, चावल व दाल", icon: "🥗" },
+      { id: 10, name: "चना दाल", weight: "1 kg", mrp: 105, price: 88, category: "आटा, चावल व दाल", icon: "🥘" },
+      { id: 11, name: "एवरेस्ट हल्दी पाउडर", weight: "200 g", mrp: 68, price: 55, category: "तेल, घी व मसाले", icon: "🌶️" },
+      { id: 12, name: "धनिया पाउडर", weight: "200 g", mrp: 60, price: 48, category: "तेल, घी व मसाले", icon: "🌿" },
+      { id: 13, name: "लक्स नहाने का साबुन (पैक ऑफ 3)", weight: "3 × 100g", mrp: 120, price: 105, category: "साबुन व सफाई", icon: "🧼" },
+      { id: 14, name: "सर्फ एक्सेल ईज़ी वॉश", weight: "1 kg", mrp: 155, price: 135, category: "साबुन व सफाई", icon: "🧺" }
     ];
 
-    // URL पैरामीटर जांचें (?admin=1 होने पर ही एडमिन मोड दिखेगा)
+    const CATEGORIES = [
+      { id: "ALL", label: "सभी सामान", icon: "🏪" },
+      { id: "आटा, चावल व दाल", label: "आटा, चावल व दाल", icon: "🌾" },
+      { id: "तेल, घी व मसाले", label: "तेल, घी व मसाले", icon: "🌻" },
+      { id: "चीनी, चाय व नमक", label: "चीनी, चाय व नमक", icon: "🍵" },
+      { id: "साबुन व सफाई", label: "साबुन व सफाई", icon: "🧼" }
+    ];
+
     const urlParams = new URLSearchParams(window.location.search);
     const isAdminMode = urlParams.get('admin') === '1';
+    let adminUnlocked = false;
+    let selectedCategory = "ALL";
 
-    let storeConfig = JSON.parse(localStorage.getItem('kp_store_config')) || DEFAULT_CONFIG;
-    let products = JSON.parse(localStorage.getItem('kp_store_products')) || DEFAULT_PRODUCTS;
+    let storeConfig = isAdminMode
+      ? (JSON.parse(localStorage.getItem('kp_store_config')) || DEFAULT_CONFIG)
+      : DEFAULT_CONFIG;
+
+    let products = isAdminMode
+      ? (JSON.parse(localStorage.getItem('kp_store_products')) || DEFAULT_PRODUCTS)
+      : DEFAULT_PRODUCTS;
+
     let cart = {};
 
     function showToast(msg, isError = false) {
       const container = document.getElementById('toastContainer');
       const toast = document.createElement('div');
-      toast.className = `px-4 py-3 rounded-xl text-white text-xs font-semibold shadow-lg transition-all ${isError ? 'bg-red-600' : 'bg-slate-900'}`;
+      toast.className = `px-4 py-3 rounded-xl text-white text-xs font-bold shadow-lg transition-all ${isError ? 'bg-red-600' : 'bg-slate-900'}`;
       toast.textContent = msg;
       container.appendChild(toast);
       setTimeout(() => toast.remove(), 3000);
@@ -175,7 +277,7 @@
 
     function initApp() {
       document.getElementById('headerStoreName').textContent = storeConfig.storeName;
-      document.title = storeConfig.storeName + " - ऑनलाइन ऑर्डर";
+      document.title = storeConfig.storeName + " - ऑनलाइन किराना स्टोर";
 
       if (isAdminMode) {
         document.getElementById('adminRoleSwitcher').classList.remove('hidden');
@@ -184,68 +286,98 @@
         renderAdminProducts();
       }
 
+      renderCategories();
       renderProducts();
-      updateCartSummary();
+      updateCartUI();
     }
 
-    function switchTab(tab) {
-      if (!isAdminMode) return;
-      const custView = document.getElementById('customerView');
-      const ownerView = document.getElementById('ownerView');
-      const cartBar = document.getElementById('cartBar');
-      const tabCust = document.getElementById('tabCustomer');
-      const tabOwner = document.getElementById('tabOwner');
+    function renderCategories() {
+      const bar = document.getElementById('categoryBar');
+      bar.innerHTML = CATEGORIES.map(cat => {
+        const active = selectedCategory === cat.id;
+        return `
+          <button onclick="selectCategory('${cat.id}')" 
+            class="shrink-0 px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition border ${
+              active
+                ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
+                : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+            }">
+            <span>${cat.icon}</span>
+            <span>${cat.label}</span>
+          </button>
+        `;
+      }).join('');
+    }
 
-      if (tab === 'owner') {
-        custView.classList.add('hidden');
-        cartBar.classList.add('hidden');
-        ownerView.classList.remove('hidden');
-        tabOwner.className = "px-3 py-1.5 rounded-lg bg-white text-emerald-800 shadow";
-        tabCust.className = "px-3 py-1.5 rounded-lg text-emerald-100 hover:bg-emerald-700";
-        renderAdminProducts();
-      } else {
-        ownerView.classList.add('hidden');
-        custView.classList.remove('hidden');
-        cartBar.classList.remove('hidden');
-        tabCust.className = "px-3 py-1.5 rounded-lg bg-white text-emerald-800 shadow";
-        tabOwner.className = "px-3 py-1.5 rounded-lg text-emerald-100 hover:bg-emerald-700";
-        renderProducts();
-      }
+    function selectCategory(catId) {
+      selectedCategory = catId;
+      const catObj = CATEGORIES.find(c => c.id === catId);
+      document.getElementById('currentCatTitle').textContent = catObj ? catObj.label : "सभी सामान";
+      renderCategories();
+      renderProducts();
     }
 
     function renderProducts() {
       const query = document.getElementById('searchInput').value.toLowerCase().trim();
       const grid = document.getElementById('productGrid');
-      const filtered = products.filter(p => p.name.toLowerCase().includes(query));
+
+      const filtered = products.filter(p => {
+        const matchesCat = selectedCategory === "ALL" || p.category === selectedCategory;
+        const matchesSearch = p.name.toLowerCase().includes(query) || (p.category && p.category.toLowerCase().includes(query));
+        return matchesCat && matchesSearch;
+      });
+
+      document.getElementById('itemCountBadge').textContent = `${filtered.length} आइटम`;
 
       if (filtered.length === 0) {
-        grid.innerHTML = `<div class="col-span-full text-center py-8 text-sm text-slate-400">कोई सामान नहीं मिला</div>`;
+        grid.innerHTML = `<div class="col-span-full text-center py-10 text-sm font-semibold text-slate-400">कोई सामान नहीं मिला</div>`;
         return;
       }
 
       grid.innerHTML = filtered.map(item => {
         const qty = cart[item.id] || 0;
+        const mrp = item.mrp || item.price;
+        const discountPct = mrp > item.price ? Math.round(((mrp - item.price) / mrp) * 100) : 0;
+
         return `
-          <div class="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between gap-3">
-            <div class="flex items-center gap-3">
-              <div class="w-12 h-12 rounded-xl bg-emerald-50 flex items-center justify-center text-2xl shrink-0">${item.icon || '📦'}</div>
-              <div>
-                <h4 class="text-sm font-bold text-slate-800 leading-snug">${item.name}</h4>
-                <p class="text-sm font-extrabold text-emerald-700 mt-0.5">₹${item.price}</p>
+          <div class="bg-white rounded-2xl border border-slate-200/90 p-3 flex flex-col justify-between shadow-sm relative overflow-hidden">
+            ${discountPct > 0 ? `
+              <div class="absolute top-0 left-0 bg-blue-600 text-white text-[10px] font-extrabold px-2 py-0.5 rounded-br-xl">
+                ${discountPct}% OFF
               </div>
-            </div>
+            ` : ''}
+
             <div>
-              ${qty === 0 ? `
-                <button onclick="updateQty(${item.id}, 1)" class="px-3.5 py-1.5 rounded-xl border border-emerald-600 text-emerald-700 font-bold text-xs hover:bg-emerald-50">
-                  + जोड़ें
-                </button>
-              ` : `
-                <div class="flex items-center gap-2 bg-emerald-700 text-white rounded-xl px-2 py-1">
-                  <button onclick="updateQty(${item.id}, -1)" class="w-6 h-6 flex items-center justify-center font-bold">−</button>
-                  <span class="text-xs font-bold min-w-[16px] text-center">${qty}</span>
-                  <button onclick="updateQty(${item.id}, 1)" class="w-6 h-6 flex items-center justify-center font-bold">+</button>
-                </div>
-              `}
+              <div class="w-full h-24 rounded-xl bg-slate-50 flex items-center justify-center text-4xl mb-2.5 mt-1">
+                ${item.icon || '📦'}
+              </div>
+              <span class="inline-block text-[10px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md mb-1">
+                ${item.weight || '1 पैक'}
+              </span>
+              <h4 class="text-xs sm:text-sm font-extrabold text-slate-800 leading-snug line-clamp-2 min-h-[2.4em]">
+                ${item.name}
+              </h4>
+            </div>
+
+            <div class="flex items-center justify-between mt-3 pt-2 border-t border-slate-100">
+              <div>
+                <div class="text-sm font-extrabold text-slate-900">₹${item.price}</div>
+                ${mrp > item.price ? `<div class="text-[11px] text-slate-400 line-through">₹${mrp}</div>` : ''}
+              </div>
+
+              <div>
+                ${qty === 0 ? `
+                  <button onclick="updateQty(${item.id}, 1)" class="px-4 py-1.5 rounded-xl border-2 border-emerald-600 bg-emerald-50/60 text-emerald-700 font-extrabold text-xs hover:bg-emerald-600 hover:text-white transition">
+                    ADD
+                  </button>
+                ` : `
+                  <div class="flex items-center gap-2 bg-emerald-600 text-white rounded-xl px-2 py-1.5 shadow-sm">
+                    <button onclick="updateQty(${item.id}, -1)" class="w-5 h-5 flex items-center justify-center font-extrabold text-sm">−</button>
+                    <span class="text-xs font-extrabold min-w-[14px] text-center">${qty}</span>
+                    <button onclick="updateQty(${item.id}, 1)" class="w-5 h-5 flex items-center justify-center font-extrabold text-sm">+</button>
+                  </div>
+                `}
+              </div>
             </div>
           </div>
         `;
@@ -261,36 +393,103 @@
         cart[id] = next;
       }
       renderProducts();
-      updateCartSummary();
+      updateCartUI();
+      if (!document.getElementById('checkoutModal').classList.contains('hidden')) {
+        renderCheckoutDetails();
+      }
     }
 
-    function updateCartSummary() {
-      let count = 0;
-      let total = 0;
+    function getCartTotals() {
+      let itemCount = 0;
+      let sellingTotal = 0;
+      let mrpTotal = 0;
+
       for (const [id, qty] of Object.entries(cart)) {
         const item = products.find(p => p.id == id);
         if (item) {
-          count += qty;
-          total += item.price * qty;
+          itemCount += qty;
+          sellingTotal += item.price * qty;
+          mrpTotal += (item.mrp || item.price) * qty;
         }
       }
-      document.getElementById('cartCount').textContent = count;
-      document.getElementById('cartTotal').textContent = total;
+
+      const savings = Math.max(0, mrpTotal - sellingTotal);
+      const deliveryFee = sellingTotal === 0 || sellingTotal >= FREE_DELIVERY_MIN ? 0 : DELIVERY_CHARGE;
+      const grandTotal = sellingTotal + deliveryFee;
+
+      return { itemCount, sellingTotal, mrpTotal, savings, deliveryFee, grandTotal };
+    }
+
+    function updateCartUI() {
+      const { itemCount, sellingTotal, savings } = getCartTotals();
+      const bar = document.getElementById('floatingCartBar');
+
+      if (itemCount === 0) {
+        bar.classList.add('hidden');
+        closeCheckoutModal();
+        return;
+      }
+
+      bar.classList.remove('hidden');
+      document.getElementById('barItemCount').textContent = itemCount;
+      document.getElementById('barTotalAmount').textContent = sellingTotal;
+      document.getElementById('barSavingsBadge').textContent = savings > 0 ? `(₹${savings} की बचत)` : '';
+    }
+
+    function openCheckoutModal() {
+      renderCheckoutDetails();
+      document.getElementById('checkoutModal').classList.remove('hidden');
+    }
+
+    function closeCheckoutModal() {
+      document.getElementById('checkoutModal').classList.add('hidden');
+    }
+
+    function renderCheckoutDetails() {
+      const { sellingTotal, mrpTotal, savings, deliveryFee, grandTotal } = getCartTotals();
+
+      // फ्री डिलीवरी प्रोग्रेस
+      const remaining = Math.max(0, FREE_DELIVERY_MIN - sellingTotal);
+      const pct = Math.min(100, Math.round((sellingTotal / FREE_DELIVERY_MIN) * 100));
+      document.getElementById('freeDeliveryProgress').style.width = pct + '%';
+      document.getElementById('freeDeliveryText').textContent = remaining === 0
+        ? "🎉 बधाई हो! इस ऑर्डर पर आपको FREE डिलीवरी मिल रही है!"
+        : `🚚 ₹${remaining} का और सामान जोड़ें और FREE डिलीवरी पाएं!`;
+
+      // आइटम लिस्ट
+      const container = document.getElementById('modalCartItems');
+      const entries = Object.entries(cart);
+      container.innerHTML = entries.map(([id, qty]) => {
+        const item = products.find(p => p.id == id);
+        if (!item) return '';
+        return `
+          <div class="py-2.5 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5">
+              <span class="text-2xl">${item.icon || '📦'}</span>
+              <div>
+                <div class="text-xs font-extrabold text-slate-800">${item.name}</div>
+                <div class="text-[11px] text-slate-500">${item.weight || ''} • ₹${item.price} × ${qty} = <strong>₹${item.price * qty}</strong></div>
+              </div>
+            </div>
+            <div class="flex items-center gap-2 bg-emerald-600 text-white rounded-xl px-2 py-1 shrink-0">
+              <button onclick="updateQty(${item.id}, -1)" class="w-5 h-5 flex items-center justify-center font-bold text-xs">−</button>
+              <span class="text-xs font-extrabold">${qty}</span>
+              <button onclick="updateQty(${item.id}, 1)" class="w-5 h-5 flex items-center justify-center font-bold text-xs">+</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('billMrpTotal').textContent = `₹${mrpTotal}`;
+      document.getElementById('billDiscountTotal').textContent = `- ₹${savings}`;
+      document.getElementById('billDeliveryFee').textContent = deliveryFee === 0 ? "FREE" : `₹${deliveryFee}`;
+      document.getElementById('billGrandTotal').textContent = `₹${grandTotal}`;
     }
 
     function sendWhatsAppOrder() {
-      const itemsList = [];
-      let total = 0;
-      for (const [id, qty] of Object.entries(cart)) {
-        const item = products.find(p => p.id == id);
-        if (item) {
-          itemsList.push(`• ${item.name} × ${qty} = ₹${item.price * qty}`);
-          total += item.price * qty;
-        }
-      }
-
-      if (itemsList.length === 0) {
-        showToast("कृपया पहले कम से कम 1 सामान जोड़ें!", true);
+      const { itemCount, sellingTotal, deliveryFee, grandTotal } = getCartTotals();
+      if (itemCount === 0) {
+        showToast("कृपया पहले सामान जोड़ें!", true);
         return;
       }
 
@@ -299,11 +498,19 @@
       const address = document.getElementById('custAddress').value.trim();
 
       if (!name || !phone || !address) {
-        showToast("कृपया अपना नाम, मोबाइल नंबर और पता भरें!", true);
+        showToast("कृपया अपना नाम, मोबाइल नंबर और पूरा पता भरें!", true);
         return;
       }
 
-      const message = `*नया किराना ऑर्डर - ${storeConfig.storeName}*
+      const lines = [];
+      for (const [id, qty] of Object.entries(cart)) {
+        const item = products.find(p => p.id == id);
+        if (item) {
+          lines.push(`• ${item.name} (${item.weight || ''}) × ${qty} = ₹${item.price * qty}`);
+        }
+      }
+
+      const message = `*⚡ नया सुपरफास्ट ऑर्डर - ${storeConfig.storeName}*
 
 ` +
         `*ग्राहक:* ${name}
@@ -314,21 +521,60 @@
 
 ` +
         `*सामान की लिस्ट:*
-${itemsList.join('
+${lines.join('
 ')}
 
 ` +
-        `*कुल राशि: ₹${total}*`;
+        `सामान कुल: ₹${sellingTotal}
+` +
+        `डिलीवरी चार्ज: ${deliveryFee === 0 ? 'FREE' : '₹' + deliveryFee}
+` +
+        `*कुल देय राशि: ₹${grandTotal}*`;
 
       const cleanNumber = storeConfig.whatsappNumber.replace(/\D/g, '');
       const waNumber = cleanNumber.length === 10 ? '91' + cleanNumber : cleanNumber;
-      const waUrl = `https://wa.me/${waNumber}?text=${encodeURIComponent(message)}`;
-      window.open(waUrl, '_blank');
+      window.open(`https://wa.me/${waNumber}?text=${encodeURIComponent(message)}`, '_blank');
     }
 
-    // एडमिन फंक्शन्स (?admin=1 मोड के लिए)
-    function saveStoreSettings() {
+    // एडमिन पैनल फंक्शन्स (?admin=1 + PIN 6482)
+    function switchTab(tab) {
       if (!isAdminMode) return;
+      const custView = document.getElementById('customerView');
+      const ownerView = document.getElementById('ownerView');
+      const catBar = document.getElementById('categoryBar');
+      const floatBar = document.getElementById('floatingCartBar');
+      const tabCust = document.getElementById('tabCustomer');
+      const tabOwner = document.getElementById('tabOwner');
+
+      if (tab === 'owner') {
+        if (!adminUnlocked) {
+          const pin = prompt("दुकान मालिक का 4-अंकों का PIN डालें:");
+          if (pin !== ADMIN_PIN) {
+            showToast("गलत PIN! एडमिन पैनल लॉक है।", true);
+            return;
+          }
+          adminUnlocked = true;
+        }
+        custView.classList.add('hidden');
+        catBar.classList.add('hidden');
+        floatBar.classList.add('hidden');
+        ownerView.classList.remove('hidden');
+        tabOwner.className = "px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white shadow-sm";
+        tabCust.className = "px-2.5 py-1.5 rounded-lg text-slate-700 hover:bg-slate-200";
+        renderAdminProducts();
+      } else {
+        ownerView.classList.add('hidden');
+        custView.classList.remove('hidden');
+        catBar.classList.remove('hidden');
+        updateCartUI();
+        tabCust.className = "px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white shadow-sm";
+        tabOwner.className = "px-2.5 py-1.5 rounded-lg text-slate-700 hover:bg-slate-200";
+        renderProducts();
+      }
+    }
+
+    function saveStoreSettings() {
+      if (!isAdminMode || !adminUnlocked) return;
       const newName = document.getElementById('adminStoreName').value.trim();
       const newWa = document.getElementById('adminWhatsapp').value.trim();
       if (!newName || newWa.length < 10) {
@@ -342,24 +588,58 @@ ${itemsList.join('
     }
 
     function addNewProduct() {
-      if (!isAdminMode) return;
+      if (!isAdminMode || !adminUnlocked) return;
       const name = document.getElementById('newItemName').value.trim();
+      const weight = document.getElementById('newItemWeight').value.trim() || '1 पैक';
+      const mrp = Number(document.getElementById('newItemMrp').value);
       const price = Number(document.getElementById('newItemPrice').value);
+      const category = document.getElementById('newItemCategory').value;
       const icon = document.getElementById('newItemIcon').value.trim() || '📦';
+
       if (!name || !price || price <= 0) {
         showToast("सामान का नाम और सही रेट लिखें", true);
         return;
       }
-      products.push({ id: Date.now(), name, price, icon });
+
+      products.push({
+        id: Date.now(),
+        name,
+        weight,
+        mrp: mrp >= price ? mrp : price,
+        price,
+        category,
+        icon
+      });
+
       localStorage.setItem('kp_store_products', JSON.stringify(products));
       document.getElementById('newItemName').value = '';
+      document.getElementById('newItemWeight').value = '';
+      document.getElementById('newItemMrp').value = '';
       document.getElementById('newItemPrice').value = '';
       renderAdminProducts();
-      showToast("नया सामान जुड़ गया!");
+      showToast("नया सामान स्टोर में जुड़ गया!");
+    }
+
+    function editProductPrice(id) {
+      if (!isAdminMode || !adminUnlocked) return;
+      const item = products.find(p => p.id === id);
+      if (!item) return;
+      const newPriceStr = prompt(`${item.name} का नया रेट (₹) लिखें:`, item.price);
+      if (newPriceStr === null) return;
+      const newPrice = Number(newPriceStr);
+      if (!newPrice || newPrice <= 0) {
+        showToast("सही रेट डालें", true);
+        return;
+      }
+      item.price = newPrice;
+      if (item.mrp < newPrice) item.mrp = newPrice;
+      localStorage.setItem('kp_store_products', JSON.stringify(products));
+      renderAdminProducts();
+      showToast("रेट अपडेट हो गया!");
     }
 
     function deleteProduct(id) {
-      if (!isAdminMode) return;
+      if (!isAdminMode || !adminUnlocked) return;
       products = products.filter(p => p.id !== id);
       localStorage.setItem('kp_store_products', JSON.stringify(products));
       renderAdminProducts();
@@ -369,9 +649,15 @@ ${itemsList.join('
     function renderAdminProducts() {
       const list = document.getElementById('adminProductList');
       list.innerHTML = products.map(p => `
-        <div class="py-2.5 flex items-center justify-between text-sm">
-          <span>${p.icon} <strong>${p.name}</strong> — ₹${p.price}</span>
-          <button onclick="deleteProduct(${p.id})" class="text-red-600 text-xs font-bold px-2 py-1 rounded hover:bg-red-50">हटाएं</button>
+        <div class="py-2.5 flex items-center justify-between text-xs sm:text-sm gap-2">
+          <div>
+            <span>${p.icon} <strong>${p.name}</strong> (${p.weight || ''})</span>
+            <div class="text-xs text-slate-500">रेट: <strong>₹${p.price}</strong> (MRP: ₹${p.mrp || p.price})</div>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button onclick="editProductPrice(${p.id})" class="bg-emerald-50 text-emerald-700 text-xs font-bold px-2.5 py-1.5 rounded-lg">रेट बदलें</button>
+            <button onclick="deleteProduct(${p.id})" class="bg-red-50 text-red-600 text-xs font-bold px-2.5 py-1.5 rounded-lg">हटाएं</button>
+          </div>
         </div>
       `).join('');
     }
